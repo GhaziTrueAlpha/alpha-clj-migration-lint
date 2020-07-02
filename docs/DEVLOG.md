@@ -1,0 +1,5 @@
+# Development Log — SQL Migration Safety Lint
+
+## v0.3.0 — 2020-07-02
+- record Split masked SQL into statements with starting line numbers implementation notes in DEVLOG
+

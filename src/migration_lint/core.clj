@@ -1,5 +1,6 @@
 (ns migration-lint.core
-  (:require [clojure.java.io :as io]))
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]))
 
 (defn- dollar-tag
   "Return a dollar-quote tag starting at i, such as $tag$ or $$, or nil."
@@ -69,6 +70,34 @@
                 (if (= c \newline)
                   (do (.append sb \newline) (recur (inc i) state depth tag))
                   (recur (inc i) state depth tag))))))))))
+
+(defn split-statements
+  "Split masked SQL on semicolons outside literals and record the start line of each statement."
+  [masked]
+  (let [n (.length masked)]
+    (loop [i 0 line 1 start nil sb (StringBuilder.) stmts []]
+      (if (>= i n)
+        (let [text (str/trim (.toString sb))]
+          (if (and start (not (str/blank? text)))
+            (conj stmts {:line start :sql text})
+            stmts))
+        (let [c (.charAt masked i)]
+          (cond
+            (= c \;)
+            (let [text (str/trim (.toString sb))
+                  stmts (if (and start (not (str/blank? text)))
+                          (conj stmts {:line start :sql text})
+                          stmts)]
+              (recur (inc i) line nil (StringBuilder.) stmts))
+
+            (= c \newline)
+            (do (.append sb c) (recur (inc i) (inc line) start sb stmts))
+
+            (and (nil? start) (not (Character/isWhitespace c)))
+            (do (.append sb c) (recur (inc i) line line sb stmts))
+
+            :else
+            (do (.append sb c) (recur (inc i) line start sb stmts))))))))
 
 (defn lint-sources
   "Return a lint result map for each {:file path :sql text} source."

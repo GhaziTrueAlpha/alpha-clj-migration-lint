@@ -99,12 +99,46 @@
             :else
             (do (.append sb c) (recur (inc i) line start sb stmts))))))))
 
+(defn- normalize [sql]
+  (-> sql (str/replace #"\s+" " ") str/upper-case str/trim))
+
+(defn- finding [file line severity rule message]
+  {:file file :line line :severity severity :rule rule :message message})
+
+(defn- rule-findings [file {:keys [line sql]}]
+  (let [norm (normalize sql)]
+    (if (and (re-find #"\bADD\s+(?:COLUMN\s+)?[A-Z_][A-Z0-9_$]*\b[^,;]*\bNOT NULL\b" norm)
+             (not (re-find #"\bDEFAULT\b" norm)))
+      [(finding file line :error "no-not-null-default"
+                "ADD COLUMN ... NOT NULL without DEFAULT fails or rewrites existing rows")]
+      [])))
+
+(defn lint-sql
+  "Lint one SQL migration string and return {:file path :findings [...]}."
+  [file sql]
+  (let [statements (split-statements (mask-sql sql))
+        findings (->> (mapcat #(rule-findings file %) statements)
+                      (sort-by (juxt :line :rule))
+                      vec)]
+    {:file file :findings findings}))
+
 (defn lint-sources
   "Return a lint result map for each {:file path :sql text} source."
   [sources]
-  (mapv (fn [{:keys [file]}] {:file file :findings []}) sources))
+  (mapv (fn [{:keys [file sql]}] (lint-sql file sql)) sources))
 
 (defn lint-files
   "Read migration files and return lint results in input order."
   [paths]
   (lint-sources (mapv (fn [path] {:file path :sql (slurp (io/file path))}) paths)))
+
+(defn format-text
+  "Render findings as file:line diagnostics followed by a summary line."
+  [results]
+  (let [findings (mapcat :findings results)
+        errors (count (filter #(= :error (:severity %)) findings))
+        warnings (- (count findings) errors)
+        lines (for [{:keys [file line severity rule message]} findings]
+                (str file ":" line ": " (name severity) " " rule ": " message))]
+    (str (when (seq lines) (str (str/join "\n" lines) "\n"))
+         "Summary: " (count results) " file(s), " errors " error(s), " warnings " warning(s)\n")))

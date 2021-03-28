@@ -9,7 +9,7 @@
        "Usage: clojure -M -m migration-lint.cli [OPTIONS] FILE...\n\n"
        "Options:\n"
        "  --help             show this help\n\n"
-       "Exit codes: 0 clean, 2 usage or read error\n"))
+       "Exit codes: 0 clean, 1 lint errors, 2 usage or read error\n"))
 
 (defn- parse-args [args]
   (loop [args args opts {:help false} files []]
@@ -33,8 +33,10 @@
             missing (remove #(.exists (io/file %)) files)]
         (if (seq missing)
           {:output (str "error: cannot read " (str/join ", " missing) "\n") :exit 2}
-          (let [results (core/lint-files files)]
-            {:output (str "Checked " (count results) " migration file(s)\n") :exit 0}))))))
+          (let [results (core/lint-files files)
+                findings (mapcat :findings results)
+                has-errors? (some #(= :error (:severity %)) findings)]
+            {:output (core/format-text results) :exit (if has-errors? 1 0)}))))))
 
 (defn -main [& args]
   (let [{:keys [output exit]} (run args)]

@@ -106,12 +106,19 @@
   {:file file :line line :severity severity :rule rule :message message})
 
 (defn- rule-findings [file {:keys [line sql]}]
-  (let [norm (normalize sql)]
-    (if (and (re-find #"\bADD\s+(?:COLUMN\s+)?[A-Z_][A-Z0-9_$]*\b[^,;]*\bNOT NULL\b" norm)
-             (not (re-find #"\bDEFAULT\b" norm)))
-      [(finding file line :error "no-not-null-default"
-                "ADD COLUMN ... NOT NULL without DEFAULT fails or rewrites existing rows")]
-      [])))
+  (let [norm (normalize sql)
+        not-null (when (and (re-find #"\bADD\s+(?:COLUMN\s+)?[A-Z_][A-Z0-9_$]*\b[^,;]*\bNOT NULL\b" norm)
+                            (not (re-find #"\bDEFAULT\b" norm)))
+                   [(finding file line :error "no-not-null-default"
+                             "ADD COLUMN ... NOT NULL without DEFAULT fails or rewrites existing rows")])
+        index (when (and (re-find #"^CREATE\s+(?:UNIQUE\s+)?INDEX\b" norm)
+                         (not (str/includes? norm "CONCURRENTLY")))
+                [(finding file line :warning "index-not-concurrently"
+                          "CREATE INDEX takes a write lock; use CREATE INDEX CONCURRENTLY")])
+        drop (when (re-find #"\bDROP\s+COLUMN\b" norm)
+               [(finding file line :warning "drop-column"
+                         "DROP COLUMN is destructive and breaks rolling deploys")])]
+    (vec (concat not-null index drop))))
 
 (defn lint-sql
   "Lint one SQL migration string and return {:file path :findings [...]}."

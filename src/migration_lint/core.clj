@@ -117,8 +117,15 @@
                           "CREATE INDEX takes a write lock; use CREATE INDEX CONCURRENTLY")])
         drop (when (re-find #"\bDROP\s+COLUMN\b" norm)
                [(finding file line :warning "drop-column"
-                         "DROP COLUMN is destructive and breaks rolling deploys")])]
-    (vec (concat not-null index drop))))
+                         "DROP COLUMN is destructive and breaks rolling deploys")])
+        type (when (re-find #"\bALTER\s+COLUMN\s+\S+\s+(?:SET\s+DATA\s+)?TYPE\b" norm)
+               [(finding file line :warning "type-rewrite"
+                         "changing a column type may rewrite the table under an exclusive lock")])
+        constraint (when (and (re-find #"\bADD\s+(?:CONSTRAINT\s+\S+\s+)?(?:CHECK|FOREIGN\s+KEY)\b" norm)
+                              (not (str/includes? norm "NOT VALID")))
+                     [(finding file line :warning "constraint-not-valid"
+                               "add CHECK or FOREIGN KEY constraints with NOT VALID, then VALIDATE CONSTRAINT")])]
+    (vec (concat not-null index drop type constraint))))
 
 (defn lint-sql
   "Lint one SQL migration string and return {:file path :findings [...]}."

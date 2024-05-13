@@ -4,14 +4,15 @@
 
 **Stack:** Clojure
 
-**Status:** v0.5.0 development checkpoint (2020-11-22)
+**Status:** v0.9.0 development checkpoint (2024-05-13)
 
 ## Recent checkpoints
-- v0.1.0 (2019-11-10): Scaffold Clojure CLI runner and migration file discovery
-- v0.2.0 (2020-06-24): Mask SQL comments and quoted literals while preserving line numbers
-- v0.3.0 (2020-07-02): record Split masked SQL into statements with starting line numbers implementation notes in DEVLOG
 - v0.4.0 (2020-11-16): Split masked SQL into statements with starting line numbers
 - v0.5.0 (2020-11-22): tighten Flag ADD COLUMN NOT NULL statements that omit a DEFAULT implementation notes in DEVLOG
+- v0.6.0 (2021-03-28): Flag ADD COLUMN NOT NULL statements that omit a DEFAULT
+- v0.7.0 (2022-04-14): Detect non-concurrent index creation and destructive DROP COLUMN
+- v0.8.0 (2024-05-05): Add ALTER TYPE and unvalidated constraint lock-risk rules
+- v0.9.0 (2024-05-13): refine Detect duplicate numeric migration versions and unversioned files implementation notes in DEVLOG
 
 ## Next milestone
-- v0.6.0: Flag ADD COLUMN NOT NULL statements that omit a DEFAULT
+- v0.10.0: Detect duplicate numeric migration versions and unversioned files

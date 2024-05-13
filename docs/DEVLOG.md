@@ -6,3 +6,6 @@
 ## v0.5.0 — 2020-11-22
 - tighten Flag ADD COLUMN NOT NULL statements that omit a DEFAULT implementation notes in DEVLOG
 
+## v0.9.0 — 2024-05-13
+- refine Detect duplicate numeric migration versions and unversioned files implementation notes in DEVLOG
+

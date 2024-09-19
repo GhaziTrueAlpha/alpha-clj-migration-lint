@@ -136,10 +136,39 @@
                       vec)]
     {:file file :findings findings}))
 
+(defn migration-version
+  "Return the normalized numeric migration prefix from a path, or nil."
+  [path]
+  (let [base (last (str/split path #"[/\\]"))]
+    (when-let [[_ version] (re-find #"^(\d+)[_-]" base)]
+      (str/replace version #"^0+(?=\d)" ""))))
+
 (defn lint-sources
-  "Return a lint result map for each {:file path :sql text} source."
+  "Lint {:file path :sql text} sources and add duplicate or missing version findings."
   [sources]
-  (mapv (fn [{:keys [file sql]}] (lint-sql file sql)) sources))
+  (let [results (mapv (fn [{:keys [file sql]}] (lint-sql file sql)) sources)
+        grouped (->> sources
+                     (map (fn [{:keys [file]}] [file (migration-version file)]))
+                     (filter second)
+                     (group-by second))
+        names-for (fn [version] (->> (get grouped version) (map first) sort))]
+    (mapv
+      (fn [{:keys [file findings]}]
+        (let [version (migration-version file)
+              extra (cond
+                      (nil? version)
+                      [(finding file 1 :warning "unversioned-file"
+                                "filename has no numeric migration prefix (expected like 001_name.sql)")]
+
+                      (> (count (get grouped version)) 1)
+                      [(finding file 1 :error "duplicate-version"
+                                (str "duplicate migration version " version " shared by "
+                                     (str/join ", " (names-for version))))]
+
+                      :else [])]
+          {:file file
+           :findings (->> (concat findings extra) (sort-by (juxt :line :rule)) vec)}))
+      results)))
 
 (defn lint-files
   "Read migration files and return lint results in input order."

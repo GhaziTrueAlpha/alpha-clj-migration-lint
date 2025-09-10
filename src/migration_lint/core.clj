@@ -127,11 +127,32 @@
                                "add CHECK or FOREIGN KEY constraints with NOT VALID, then VALIDATE CONSTRAINT")])]
     (vec (concat not-null index drop type constraint))))
 
+(defn parse-ignores
+  "Return a map of 1-based line numbers to sets of ignored rule names."
+  [sql]
+  (reduce-kv
+    (fn [m idx line]
+      (if-let [[_ rules] (re-find #"(?i)--\s*lint:ignore\s+([a-z0-9_,\s-]+)" line)]
+        (let [rs (->> (str/split (str/lower-case rules) #"[,\s]+")
+                      (remove str/blank?)
+                      set)]
+          (assoc m (inc idx) rs))
+        m))
+    {}
+    (vec (str/split-lines sql))))
+
+(defn- suppressed? [ignores rule line]
+  (let [rule (str/lower-case rule)]
+    (or (contains? (get ignores line) rule)
+        (contains? (get ignores (dec line)) rule))))
+
 (defn lint-sql
   "Lint one SQL migration string and return {:file path :findings [...]}."
   [file sql]
   (let [statements (split-statements (mask-sql sql))
+        ignores (parse-ignores sql)
         findings (->> (mapcat #(rule-findings file %) statements)
+                      (remove #(suppressed? ignores (:rule %) (:line %)))
                       (sort-by (juxt :line :rule))
                       vec)]
     {:file file :findings findings}))
@@ -175,13 +196,26 @@
   [paths]
   (lint-sources (mapv (fn [path] {:file path :sql (slurp (io/file path))}) paths)))
 
+(defn- findings-summary [results]
+  (let [findings (mapcat :findings results)
+        errors (count (filter #(= :error (:severity %)) findings))]
+    {:errors errors :warnings (- (count findings) errors)}))
+
 (defn format-text
   "Render findings as file:line diagnostics followed by a summary line."
   [results]
-  (let [findings (mapcat :findings results)
-        errors (count (filter #(= :error (:severity %)) findings))
-        warnings (- (count findings) errors)
-        lines (for [{:keys [file line severity rule message]} findings]
+  (let [{:keys [errors warnings]} (findings-summary results)
+        lines (for [{:keys [file line severity rule message]} (mapcat :findings results)]
                 (str file ":" line ": " (name severity) " " rule ": " message))]
     (str (when (seq lines) (str (str/join "\n" lines) "\n"))
          "Summary: " (count results) " file(s), " errors " error(s), " warnings " warning(s)\n")))
+
+(defn format-edn
+  "Render results as an EDN map suitable for CI tooling."
+  [results]
+  (let [{:keys [errors warnings]} (findings-summary results)
+        payload {:ok (zero? errors)
+                 :errors errors
+                 :warnings warnings
+                 :files (mapv (fn [r] {:file (:file r) :findings (vec (:findings r))}) results)}]
+    (str (pr-str payload) "\n")))

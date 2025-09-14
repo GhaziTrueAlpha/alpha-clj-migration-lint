@@ -4,15 +4,15 @@
 
 **Stack:** Clojure
 
-**Status:** v0.9.0 development checkpoint (2024-05-13)
+**Status:** v0.12.0 development checkpoint (2025-09-14)
 
 ## Recent checkpoints
-- v0.4.0 (2020-11-16): Split masked SQL into statements with starting line numbers
-- v0.5.0 (2020-11-22): tighten Flag ADD COLUMN NOT NULL statements that omit a DEFAULT implementation notes in DEVLOG
-- v0.6.0 (2021-03-28): Flag ADD COLUMN NOT NULL statements that omit a DEFAULT
 - v0.7.0 (2022-04-14): Detect non-concurrent index creation and destructive DROP COLUMN
 - v0.8.0 (2024-05-05): Add ALTER TYPE and unvalidated constraint lock-risk rules
 - v0.9.0 (2024-05-13): refine Detect duplicate numeric migration versions and unversioned files implementation notes in DEVLOG
+- v0.10.0 (2024-09-19): Detect duplicate numeric migration versions and unversioned files
+- v0.11.0 (2025-09-10): Add lint ignore comments and text or EDN report formats
+- v0.12.0 (2025-09-14): outline Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
 
 ## Next milestone
-- v0.10.0: Detect duplicate numeric migration versions and unversioned files
+- v0.14.0: Split multi-action ALTER TABLE statements at top-level commas

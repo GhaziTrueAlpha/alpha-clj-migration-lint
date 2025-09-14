@@ -9,3 +9,6 @@
 ## v0.9.0 — 2024-05-13
 - refine Detect duplicate numeric migration versions and unversioned files implementation notes in DEVLOG
 
+## v0.12.0 — 2025-09-14
+- outline Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
+

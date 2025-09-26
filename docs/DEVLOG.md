@@ -12,3 +12,6 @@
 ## v0.12.0 — 2025-09-14
 - outline Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
 
+## v0.13.0 — 2025-09-26
+- expand Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
+

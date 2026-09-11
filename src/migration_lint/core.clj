@@ -105,12 +105,36 @@
 (defn- finding [file line severity rule message]
   {:file file :line line :severity severity :rule rule :message message})
 
+(defn top-level-parts
+  "Split a statement on commas outside parentheses."
+  [sql]
+  (let [n (.length sql)]
+    (loop [i 0 depth 0 sb (StringBuilder.) parts []]
+      (if (>= i n)
+        (conj parts (str/trim (.toString sb)))
+        (let [c (.charAt sql i)]
+          (cond
+            (= c \() (do (.append sb c) (recur (inc i) (inc depth) sb parts))
+            (= c \)) (do (.append sb c) (recur (inc i) (max 0 (dec depth)) sb parts))
+            (and (= c \,) (zero? depth))
+            (let [parts (conj parts (str/trim (.toString sb)))]
+              (recur (inc i) depth (StringBuilder.) parts))
+            :else (do (.append sb c) (recur (inc i) depth sb parts))))))))
+
+(defn- add-column-part? [part]
+  (and (re-find #"\bADD\b" part)
+       (not (re-find #"\bADD\s+(?:CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK|EXCLUDE)\b" part))
+       (re-find #"\bADD\s+(?:COLUMN\s+)?[A-Z_][A-Z0-9_$]*\b" part)))
+
 (defn- rule-findings [file {:keys [line sql]}]
   (let [norm (normalize sql)
-        not-null (when (and (re-find #"\bADD\s+(?:COLUMN\s+)?[A-Z_][A-Z0-9_$]*\b[^,;]*\bNOT NULL\b" norm)
-                            (not (re-find #"\bDEFAULT\b" norm)))
-                   [(finding file line :error "no-not-null-default"
-                             "ADD COLUMN ... NOT NULL without DEFAULT fails or rewrites existing rows")])
+        parts (map normalize (top-level-parts sql))
+        add-parts (filter add-column-part? parts)
+        not-null (for [part add-parts
+                       :when (and (re-find #"\bNOT NULL\b" part)
+                                  (not (re-find #"\bDEFAULT\b" part)))]
+                   (finding file line :error "no-not-null-default"
+                            "ADD COLUMN ... NOT NULL without DEFAULT fails or rewrites existing rows"))
         index (when (and (re-find #"^CREATE\s+(?:UNIQUE\s+)?INDEX\b" norm)
                          (not (str/includes? norm "CONCURRENTLY")))
                 [(finding file line :warning "index-not-concurrently"

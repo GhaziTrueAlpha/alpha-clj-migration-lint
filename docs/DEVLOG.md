@@ -15,3 +15,6 @@
 ## v0.13.0 — 2025-09-26
 - expand Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
 
+## v0.15.0 — 2026-09-14
+- expand Detect CREATE INDEX CONCURRENTLY inside explicit transaction blocks implementation notes in DEVLOG
+

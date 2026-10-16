@@ -151,6 +151,30 @@
                                "add CHECK or FOREIGN KEY constraints with NOT VALID, then VALIDATE CONSTRAINT")])]
     (vec (concat not-null index drop type constraint))))
 
+(defn- concurrent-index? [stmt]
+  (let [norm (normalize (:sql stmt))]
+    (and (re-find #"^CREATE\s+(?:UNIQUE\s+)?INDEX\b" norm)
+         (str/includes? norm "CONCURRENTLY"))))
+
+(defn- transaction-findings [file statements]
+  (loop [stmts statements in-tx? false acc []]
+    (if-let [{:keys [line sql] :as stmt} (first stmts)]
+      (let [norm (normalize sql)
+            begins? (re-find #"^(?:BEGIN|START\s+TRANSACTION)\b" norm)
+            ends? (re-find #"^(?:COMMIT|END|ROLLBACK)\b" norm)]
+        (cond
+          (concurrent-index? stmt)
+          (recur (rest stmts) in-tx?
+                 (if in-tx?
+                   (conj acc (finding file line :error "concurrent-in-transaction"
+                                      "CREATE INDEX CONCURRENTLY cannot run inside a transaction block"))
+                   acc))
+
+          begins? (recur (rest stmts) true acc)
+          ends? (recur (rest stmts) false acc)
+          :else (recur (rest stmts) in-tx? acc)))
+      acc)))
+
 (defn parse-ignores
   "Return a map of 1-based line numbers to sets of ignored rule names."
   [sql]
@@ -175,7 +199,8 @@
   [file sql]
   (let [statements (split-statements (mask-sql sql))
         ignores (parse-ignores sql)
-        findings (->> (mapcat #(rule-findings file %) statements)
+        findings (->> (concat (mapcat #(rule-findings file %) statements)
+                              (transaction-findings file statements))
                       (remove #(suppressed? ignores (:rule %) (:line %)))
                       (sort-by (juxt :line :rule))
                       vec)]

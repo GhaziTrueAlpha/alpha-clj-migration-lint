@@ -1,18 +1,39 @@
 # SQL Migration Safety Lint
 
-> Schema migrations that lock tables or fail on existing rows usually pass code review and break in production. This Clojure CLI masks SQL comments and literals, checks migration statements for unsafe DDL patterns, and reports lock risks, duplicate version prefixes, and inline lint suppressions.
+Schema migrations that lock tables or fail on existing rows usually pass code review and break in production. This Clojure CLI masks SQL comments and literals, checks migration statements for unsafe DDL patterns, and reports lock risks, duplicate version prefixes, and inline lint suppressions.
 
-**Stack:** Clojure
+**Stack:** Clojure  
+**Edition:** Public  
+**Maintainer:** Alpha Insiders
 
-**Status:** v0.15.0 development checkpoint (2026-09-14)
+## Features
+- Masks line comments, nested block comments, quoted literals, and dollar-quoted bodies before matching rules
+- Flags NOT NULL columns without defaults, non-concurrent indexes, destructive drops, type rewrites, and unvalidated constraints
+- Detects CREATE INDEX CONCURRENTLY inside explicit transaction blocks and parse filename version collisions
+- Supports inline lint ignore comments plus text and EDN reports with strict CI exit codes
 
-## Recent checkpoints
-- v0.10.0 (2024-09-19): Detect duplicate numeric migration versions and unversioned files
-- v0.11.0 (2025-09-10): Add lint ignore comments and text or EDN report formats
-- v0.12.0 (2025-09-14): outline Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
-- v0.13.0 (2025-09-26): expand Split multi-action ALTER TABLE statements at top-level commas implementation notes in DEVLOG
-- v0.14.0 (2026-09-11): Split multi-action ALTER TABLE statements at top-level commas
-- v0.15.0 (2026-09-14): expand Detect CREATE INDEX CONCURRENTLY inside explicit transaction blocks implementation notes in DEVLOG
+## Quick start
+```bash
+clojure -M -m migration-lint.cli examples/migrations/001_create_invoices.sql examples/migrations/002_add_customer_email.sql examples/migrations/003_add_status_index.sql ; clojure -M:test -m migration-lint.core-test
+```
 
-## Next milestone
-- v0.16.0: Detect CREATE INDEX CONCURRENTLY inside explicit transaction blocks
+## Project layout
+- `CHANGELOG.md`
+- `LICENSE`
+- `README.md`
+- `VERSION`
+- `deps.edn`
+- `docs/DEVLOG.md`
+- `examples/migrations/001_create_invoices.sql`
+- `examples/migrations/002_add_customer_email.sql`
+- `examples/migrations/003_add_status_index.sql`
+- `examples/migrations/004_rewrite_amounts.sql`
+- `src/migration_lint/cli.clj`
+- `src/migration_lint/core.clj`
+- `test/migration_lint_test.clj`
+
+## Versioning
+This repository follows a versioned commit timeline: each commit in the history records a concrete milestone, starting from 0.1.0 up to v1.0.0. See `CHANGELOG.md` for the full release timeline.
+
+## License
+MIT © 2026 Alpha Insiders

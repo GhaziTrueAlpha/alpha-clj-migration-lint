@@ -63,17 +63,26 @@
     (is (contains? (rules (get by-file "db/init.sql")) "unversioned-file"))
     (is (= "1" (core/migration-version "db/001_init.sql")))))
 
+(deftest example-migrations
+  (is (empty? (:findings (core/lint-files ["examples/migrations/001_create_invoices.sql"]))))
+  (is (empty? (:findings (core/lint-files ["examples/migrations/002_add_customer_email.sql"]))))
+  (is (= #{"index-not-concurrently" "constraint-not-valid"}
+         (rules (:findings (core/lint-files ["examples/migrations/003_add_status_index.sql"]))))))
+
 (deftest cli-exit-codes-and-formats
   (let [file "examples/migrations/003_add_status_index.sql"
         text (cli/run [file])
+        strict (cli/run ["--strict" file])
         edn (cli/run ["--format" "edn" file])]
     (is (= 0 (:exit text)))
     (is (re-find #"warning index-not-concurrently" (:output text)))
+    (is (= 1 (:exit strict)))
     (is (= 0 (:exit edn)))
     (is (re-find #":ok true" (:output edn)))
     (is (re-find #":warnings 2" (:output edn)))
     (is (= 2 (:exit (cli/run []))))
-    (is (= 2 (:exit (cli/run ["--bogus"]))))))
+    (is (= 2 (:exit (cli/run ["--bogus"]))))
+    (is (= 2 (:exit (cli/run ["--format" "xml" file]))))))
 
 (defn -main [& _]
   (let [{:keys [fail error]} (run-tests 'migration-lint.core-test)]
